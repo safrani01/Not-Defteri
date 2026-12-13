@@ -548,7 +548,7 @@ function openEditor(id,opts){opts=opts||{};let n,isNew=false;
  else{n={id:uid(),folderId:view.scope==='folder'?view.folderId:null,title:'',body:'',color:0,pinned:false,state:'active',created:Date.now(),updated:Date.now()};if(opts.type==='list'){n.type='list';n.items=[{id:uid(),t:'',done:false}]}isNew=true}
  cur={n,isNew,persisted:!isNew};popK='';pend=false;
  const e=$('#editor');
- e.innerHTML=`<div class="ed-top"><button class="icb" data-e="back">${ic('back')}</button><span class="sp"></span><button class="icb" data-e="bell" title="Hatırlatıcı">${ic('bell')}</button><button class="icb" data-e="pin">${ic('pin')}</button><button class="icb" data-e="folder">${ic('folder')}</button><button class="icb" data-e="archive">${ic('archive')}</button><button class="icb" data-e="more">${ic('more')}</button></div>
+ e.innerHTML=`<div class="ed-top"><button class="icb" data-e="back">${ic('back')}</button><span class="sp"></span><button class="icb" data-e="copyall" title="Metni kopyala">${ic('copy')}</button><button class="icb" data-e="bell" title="Hatırlatıcı">${ic('bell')}</button><button class="icb" data-e="pin">${ic('pin')}</button><button class="icb" data-e="folder">${ic('folder')}</button><button class="icb" data-e="archive">${ic('archive')}</button><button class="icb" data-e="more">${ic('more')}</button></div>
  <div id="edScroll"><div class="edimgs" id="edImgs"></div><div class="edaud" id="edAud"></div><input id="edTitle" placeholder="Başlık" autocomplete="off"><div id="edMeta"><span id="edMetaT"></span><span id="edStat"></span></div>
  <div id="edBody" contenteditable="true" spellcheck="true" role="textbox" aria-multiline="true" data-ph="Not yazın veya metni yapıştırın…"></div>
  <div id="edList"></div></div>
@@ -571,6 +571,9 @@ function openEditor(id,opts){opts=opts||{};let n,isNew=false;
  $('#edFq').onkeydown=ev=>{if(ev.key==='Enter')doFind(1)};
  if(opts.then)setTimeout(()=>edThen(opts.then),200)}
 function edThen(k){if(!cur)return;if(k==='cam'){touchNow();const i=$('#camIn');i.value='';i.click()}else if(k==='gal'){touchNow();const i=$('#imgIn');i.value='';i.click()}else if(k==='draw')drawFlow();else if(k==='voice')micMenu();else if(k==='remind')remindSheet()}
+function copyAll(withTitle){ser();const n=cur.n,txt=(withTitle&&n.title?n.title+'\n\n':'')+(n.body||'');
+ const fb=()=>{const t=document.createElement('textarea');t.value=txt;t.style.cssText='position:fixed;opacity:0;top:0';document.body.appendChild(t);t.select();let ok=false;try{ok=document.execCommand('copy')}catch(x){}t.remove();toast(ok?(withTitle?'Başlıkla birlikte kopyalandı':'Metin kopyalandı'):'Kopyalanamadı')};
+ try{navigator.clipboard.writeText(txt).then(()=>toast(withTitle?'Başlıkla birlikte kopyalandı':'Metin kopyalandı'),fb)}catch(x){fb()}}
 function updUR(){if(!cur)return;const u=$('#edUndo'),r=$('#edRedo');if(!u)return;const L=cur.n.type==='list';let cu=false,cr=false;try{cu=!L&&document.queryCommandEnabled('undo');cr=!L&&document.queryCommandEnabled('redo')}catch(x){}u.style.display=r.style.display=(cu||cr)?'':'none';u.style.opacity=cu?1:.35;r.style.opacity=cr?1:.35}
 document.addEventListener('selectionchange',()=>{if(cur)updUR()});
 function applyMode(){const n=cur.n,isL=n.type==='list';EDB().style.display=isL?'none':'';$('#edList').style.display=isL?'block':'none';$('#fmt').classList.toggle('on',!isL&&S.fmtBar!==false);const aa=$('#editor [data-e=aa]');if(aa)aa.style.display=isL?'none':'';setTimeout(updUR,0);if(isL)renderList()}
@@ -710,6 +713,7 @@ $('#editor').onclick=e=>{const im=e.target.closest('[data-img]');if(im){viewImag
  const b=e.target.closest('[data-e]');if(!b)return;const a=b.dataset.e,n=cur.n;
  if(a==='back')history.back();
  else if(a==='pin'){n.pinned=!n.pinned;touchNow();pinIcon();toast(n.pinned?'Sabitlendi':'Sabitleme kaldırıldı')}
+ else if(a==='copyall')copyAll();
  else if(a==='bell')remindSheet();
  else if(a==='folder')pickFolder('Klasöre taşı',fid=>{n.folderId=fid;touchNow();updMeta();toast('Taşındı')},true);
  else if(a==='archive'){n.state='archive';touchNow();toast('Arşivlendi');history.back()}
@@ -721,7 +725,7 @@ $('#editor').onclick=e=>{const im=e.target.closest('[data-img]');if(im){viewImag
   {ic:'search',label:'Not içinde bul',fn:()=>{$('#edFind').classList.add('on');setTimeout(()=>$('#edFq').focus(),50)}},
   n.type==='list'?{ic:'notes',label:'Metne çevir',fn:toText}:{ic:'checkbox',label:'Onay kutulu listeye çevir',fn:toList},
   ...(n.type==='list'&&(n.items||[]).some(i=>i.done)?[{ic:'delete',label:'Tamamlananları sil',fn:()=>{n.items=n.items.filter(i=>!i.done);if(!n.items.length)n.items.push({id:uid(),t:'',done:false});touchNow();renderList()}}]:[]),
-  {ic:'copy',label:'Tüm metni kopyala',fn:()=>{ser();navigator.clipboard.writeText((n.title?n.title+'\n\n':'')+n.body).then(()=>toast('Kopyalandı'),()=>toast('Kopyalanamadı'))}},
+  {ic:'copy',label:'Başlıkla birlikte kopyala',fn:()=>copyAll(true)},
   {ic:'download',label:'Bu notu dışa aktar / gönder',fn:()=>{touchNow();exportDialog('Bu notu dışa aktar / gönder',()=>[{folder:null,name:safe(n.title||'Not'),notes:[n],files:[]}])}},
   {ic:'add',label:'Kopyasını oluştur',fn:()=>{ser();const c=Object.assign({},n,{id:uid(),title:(n.title||'Not')+' (kopya)',created:Date.now(),updated:Date.now()});delete c.remind;delete c.rdone;if(n.items)c.items=n.items.map(i=>Object.assign({},i,{id:uid()}));notes.push(c);putNote(c);toast('Kopya oluşturuldu')}},
   {ic:'delete',label:'Çöp kutusuna taşı',danger:1,fn:()=>{n.state='trash';n.trashedAt=Date.now();touchNow();toast('Çöp kutusuna taşındı');history.back()}}]);
